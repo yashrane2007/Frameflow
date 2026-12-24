@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; media-src blob:; worker-src 'self' blob:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Frameflow — Browser Color Grading & Video Editor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Sticky Header -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="brand" aria-label="Frameflow By Yash Rane">
+          <div class="brand-main">
+            <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+              <rect x="2" y="2" width="18" height="18" rx="4" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M7 7.5H15M7 11H12.5M7 7.5V15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              <rect x="13.5" y="13.5" width="2.8" height="2.8" rx="0.6" fill="var(--accent)"/>
+            </svg>
+            <span class="brand-name">Frameflow</span>
+          </div>
+          <span class="brand-sub">By Yash Rane</span>
+        </div>
+
+        <button id="importBtn" class="btn-ghost" title="Import video or image">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 2.5V10.5M8 2.5L4.5 6M8 2.5L11.5 6M2.5 12.5H13.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Import Media
+        </button>
+        <button id="undoBtn" class="btn-icon" title="Undo (Ctrl+Z)" disabled>
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M4 6.5H10.5C12.2 6.5 13.5 7.8 13.5 9.5C13.5 11.2 12.2 12.5 10.5 12.5H7.5M4 6.5L6.8 3.7M4 6.5L6.8 9.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="redoBtn" class="btn-icon" title="Redo (Ctrl+Y)" disabled>
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M12 6.5H5.5C3.8 6.5 2.5 7.8 2.5 9.5C2.5 11.2 3.8 12.5 5.5 12.5H8.5M12 6.5L9.2 3.7M12 6.5L9.2 9.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
+      <div class="segmented" role="tablist" aria-label="Workspace Mode">
+        <button id="modeEditBtn" class="active" role="tab" aria-selected="true">Edit</button>
+        <button id="modeColorBtn" role="tab" aria-selected="false">Color</button>
+        <button id="modeEffectsBtn" role="tab" aria-selected="false">Effects</button>
+        <button id="modeAudioBtn" role="tab" aria-selected="false">Audio</button>
+        <button id="modeCaptionsBtn" role="tab" aria-selected="false">Captions</button>
+      </div>
+
+      <div class="header-right">
+        <span id="gpuBadge" class="pipeline-badge mono">WebGL · 8-bit SDR</span>
+        <button id="themeToggleBtn" class="btn-icon" title="Toggle Light/Dark Theme" aria-label="Toggle theme">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="3.2" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5V3M8 13V14.5M1.5 8H3M13 8H14.5M3.4 3.4L4.5 4.5M11.5 11.5L12.6 12.6M12.6 3.4L11.5 4.5M4.5 11.5L3.4 12.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        </button>
+        <select class="project-aspect" id="projectAspect" aria-label="Project aspect ratio" title="Project aspect ratio"><option value="source">Source</option><option value="16:9">16:9</option><option value="9:16">9:16</option><option value="1:1">1:1</option><option value="4:5">4:5</option><option value="4:3">4:3</option><option value="21:9">21:9</option></select>
+        <button id="exportOpenBtn" class="btn-accent">Export</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main id="workspace" class="workspace">
+      <!-- Left Media Library -->
+      <aside id="leftPanel" class="side-panel left">
+        <div class="panel-head">
+          <span class="panel-title">Media Library</span>
+          <button id="toggleLeftBtn" class="btn-icon" style="width:24px;height:24px;border:none;" title="Collapse Media Library">‹</button>
+        </div>
+        <div class="panel-body">
+          <div id="mediaDropzone" class="media-dropzone">
+            Drag &amp; drop video or images here
+          </div>
+          <div style="display:flex;gap:6px"><button class="btn-ghost" id="saveProjectBtn" style="flex:1">Save project</button><button class="btn-ghost" id="openProjectBtn" style="flex:1">Open project</button></div>
+          <div id="mediaList" class="media-list"></div>
+        </div>
+      </aside>
+
+      <!-- Center Stage -->
+      <section class="center-stage">
+        <div class="monitor-area">
+          <div id="monitorFrame" class="monitor-frame">
+            <canvas id="glCanvas" width="1280" height="720"></canvas>
+
+            <!-- Empty Start State -->
+            <div class="empty-stage">
+              <div id="stageDropzone" class="stage-dropzone">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 16V4M12 4L7 9M12 4L17 9"/>
+                  <path d="M4 17V19C4 19.6 4.4 20 5 20H19C19.6 20 20 19.6 20 19V17"/>
+                </svg>
+                <h2>Click to import</h2>
+                <p>Drop MP4, WebM, MOV, or image files — processed locally in your browser.</p>
+              </div>
+              <button id="loadSampleBtn" class="btn-ghost">Load Sample Sequence</button>
+              <button id="loadSpeechDemo" class="btn-ghost" title="Try chroma key and speech captions">Load spoken demo</button>
+            </div>
+
+            <!-- Monitor Controls -->
+            <div class="monitor-controls">
+              <button id="splitToggleBtn" class="monitor-pill" title="Before / After Split (\)">Before / After</button>
+              <button id="fullscreenBtn" class="monitor-pill" title="Fullscreen Preview (F)">Fullscreen</button>
+              <button id="resetGradeBtn" class="monitor-pill" title="Reset All Color Grading">Reset Grade</button>
+            </div>
+
+            <button id="unmuteBtn" class="monitor-pill unmute-banner">Muted by browser · Click to unmute</button>
+
+            <!-- Split Wipe Overlay -->
+            <span id="tagBefore" class="split-tag before">ORIGINAL</span>
+            <span id="tagAfter" class="split-tag after">GRADED</span>
+            <div id="splitDivider" class="split-divider">
+              <div class="split-handle">↔</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Horizontal Color Lab Deck -->
+        <section id="colorDeck" class="color-deck">
+          <div class="color-deck-head">
+            <span class="panel-title">Color Lab · Primary Wheels &amp; Controls</span>
+            <button id="collapseColorBtn" class="btn-ghost" style="height:22px;font-size:11px;">Hide</button>
+          </div>
+          <div class="color-deck-body">
+            <div class="wheels-row" id="wheelsRow"></div>
+            <div class="sliders-grid">
+              <div class="slider-row">
+                <div class="slider-head"><label data-reset="exposure">Exposure</label><span id="valExposure" class="mono">0.00</span></div>
+                <input id="slExposure" type="range" min="-2" max="2" step="0.01" value="0" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><label data-reset="contrast">Contrast</label><span id="valContrast" class="mono">0</span></div>
+                <input id="slContrast" type="range" min="-100" max="100" step="1" value="0" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><label data-reset="temperature">Temperature</label><span id="valTemperature" class="mono">0</span></div>
+                <input id="slTemperature" type="range" min="-100" max="100" step="1" value="0" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><label data-reset="tint">Tint</label><span id="valTint" class="mono">0</span></div>
+                <input id="slTint" type="range" min="-100" max="100" step="1" value="0" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><label data-reset="saturation">Saturation</label><span id="valSaturation" class="mono">0</span></div>
+                <input id="slSaturation" type="range" min="-100" max="100" step="1" value="0" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><label data-reset="vibrance">Vibrance</label><span id="valVibrance" class="mono">0</span></div>
+                <input id="slVibrance" type="range" min="-100" max="100" step="1" value="0" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><label>Look</label></div>
+                <select id="lookSelect" class="look-select">
+                  <option value="0">Rec.709 Neutral</option>
+                  <option value="1">Amber Daylight</option>
+                  <option value="2">Halogen Dusk</option>
+                  <option value="3">Slate Coastal</option>
+                  <option value="4">Matte Chronicle</option>
+                  <option value="5">Silver Gelatin</option>
+                </select>
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><label data-reset="lookIntensity">Look Intensity</label><span id="valLookIntensity" class="mono">100%</span></div>
+                <input id="slLookIntensity" type="range" min="0" max="100" step="1" value="100" />
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- Right Scope Panel -->
+      <aside id="rightPanel" class="side-panel right">
+        <div class="panel-head">
+          <span class="panel-title">RGB Histogram</span>
+          <button id="toggleRightBtn" class="btn-icon" style="width:24px;height:24px;border:none;" title="Collapse Scopes">›</button>
+        </div>
+        <div class="panel-body">
+          <div class="scope-box">
+            <canvas id="scopeCanvas" width="228" height="148"></canvas>
+          </div>
+          <div class="scope-stats">
+            <div class="stat-cell">
+              <span class="stat-label">Hi Clip</span>
+              <span id="statHiClip" class="stat-val mono">0.0%</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">Lo Clip</span>
+              <span id="statLoClip" class="stat-val mono">0.0%</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">Avg IRE</span>
+              <span id="statAvgIre" class="stat-val mono">0.0</span>
+            </div>
+          </div>
+          <section id="clipInspector" class="clip-inspector" aria-label="Selected clip inspector">
+            <div class="inspector-title"><span>Clip inspector</span><span id="clipKind" class="mono">—</span></div>
+            <div id="clipInspectorEmpty" class="inspector-empty">Select a clip on the timeline.</div>
+            <div id="clipInspectorFields" hidden>
+              <div id="clipInspectorName" class="clip-inspector-name"></div>
+              <div class="inspector-readout"><span>Start</span><span class="mono" id="clipStartReadout">00:00:00:00</span></div>
+              <div class="inspector-readout"><span>Duration</span><span class="mono" id="clipLengthReadout">0.0s</span></div>
+              <label class="inspector-field">Speed<select id="clipSpeed"><option value=".5">0.5×</option><option value=".75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+              <label class="inspector-field volume-field"><span>Volume <output id="clipVolumeValue" class="mono">100%</output></span><input id="clipVolume" type="range" min="0" max="100" step="1" value="100"></label>
+              <button id="clipMute" class="btn-ghost" aria-pressed="false">Mute clip</button>
+            </div>
+          </section>
+          <section id="effectsPanel" class="tool-panel" aria-label="Video effects" hidden>
+            <div class="inspector-title">Transform &amp; motion</div>
+            <label class="tool-label">Fit <select id="motionFit"><option value="contain">Contain</option><option value="cover">Cover</option></select></label>
+            <label class="tool-label">Scale <output id="motionScaleVal">100%</output><input type="range" id="motionScale" min="25" max="300" value="100"></label>
+            <label class="tool-label">Position X <output id="motionXVal">0%</output><input type="range" id="motionX" min="-100" max="100" value="0"></label>
+            <label class="tool-label">Position Y <output id="motionYVal">0%</output><input type="range" id="motionY" min="-100" max="100" value="0"></label>
+            <label class="tool-label">Rotation <output id="motionRotationVal">0°</output><input type="range" id="motionRotation" min="-180" max="180" value="0"></label>
+            <label class="tool-label">Opacity <output id="motionOpacityVal">100%</output><input type="range" id="motionOpacity" min="0" max="100" value="100"></label>
+            <div class="tool-actions"><button id="motionFlipX" class="btn-ghost" aria-pressed="false">Flip H</button><button id="motionFlipY" class="btn-ghost" aria-pressed="false">Flip V</button><button id="motionReset" class="btn-ghost">Reset</button></div>
+            <label class="tool-label">Motion <select id="motionPreset"><option value="none">None</option><option value="push-in">Push in</option><option value="pull-out">Pull out</option><option value="slide-left">Slide left</option><option value="slide-right">Slide right</option><option value="meme-punch">Meme punch zoom</option><option value="meme-shake">Meme shake</option><option value="meme-wobble">Comic wobble</option><option value="meme-bounce">Meme bounce</option></select></label>
+            <label class="tool-label">Easing <select id="motionEasing"></select></label>
+            <label class="tool-label">Fade in <output id="motionFadeInVal">0s</output><input type="range" id="motionFadeIn" min="0" max="3" step=".1" value="0"></label>
+            <label class="tool-label">Fade out <output id="motionFadeOutVal">0s</output><input type="range" id="motionFadeOut" min="0" max="3" step=".1" value="0"></label>
+            <div class="inspector-title" style="border-top:1px solid var(--border);padding-top:12px">Chroma key</div>
+            <p class="inspector-empty" id="keyStatus">Select a video or image clip to remove its green backdrop.</p>
+            <label class="tool-check"><input id="keyEnabled" type="checkbox"> Enable green screen</label>
+            <label class="tool-label">Threshold <output id="keyThresholdVal">15%</output><input id="keyThreshold" type="range" min="0" max="75" value="15"></label>
+            <label class="tool-label">Edge softness <output id="keySoftnessVal">14%</output><input id="keySoftness" type="range" min="1" max="60" value="14"></label>
+            <label class="tool-label">Spill suppression <output id="keySpillVal">60%</output><input id="keySpill" type="range" min="0" max="100" value="60"></label>
+            <label class="tool-label">Background color <input id="keyColor" type="color" value="#1e2a3a"></label>
+            <label class="tool-label">Background image <select id="keyBackground"><option value="">Solid color</option></select></label>
+            <p class="inspector-empty">Import an image to use it as the keyed background. The effect is included in exports.</p>
+          </section>
+          <section id="audioPanel" class="tool-panel" aria-label="Stock sound effects" hidden>
+            <div class="inspector-title">Sound library</div>
+            <p class="inspector-empty">Licensed stock sounds. Preview or place at the playhead.</p>
+            <input id="soundSearch" class="stock-search" placeholder="Search sound effects" type="search" aria-label="Search sound effects">
+            <select id="soundCategory" class="stock-search" aria-label="Sound category"><option value="">All categories</option><option value="__memes">Memes &amp; reactions (all)</option></select>
+            <div class="tool-actions"><button id="memeSounds" class="btn-ghost">Memes</button><button id="allSounds" class="btn-ghost">All sounds</button></div><p id="soundCount" class="inspector-empty" role="status"></p>
+            <div id="soundLibrary" class="sound-library"></div>
+            <button id="moreSounds" class="btn-ghost" hidden>Show more</button>
+            <div class="inspector-title">Timeline audio</div>
+            <div id="soundList" class="sound-list"></div>
+          </section>
+          <section id="captionsPanel" class="tool-panel" aria-label="Caption editor" hidden>
+            <div class="inspector-title">Captions &amp; transcript</div>
+            <button id="transcribeBtn" class="btn-accent">Generate captions</button>
+            <p id="transcriptStatus" class="inspector-empty" role="status">English speech → captions on the selected clip. First use downloads the local Whisper model; speech is processed on your device.</p>
+            <button id="cancelTranscript" class="btn-ghost" hidden>Cancel transcription</button>
+            <div class="tool-actions"><button id="addCaption" class="btn-ghost">+ Text</button><button id="addMemeCaption" class="btn-ghost">Meme text</button><button id="importCaptions" class="btn-ghost">Import SRT</button><button id="exportCaptions" class="btn-ghost">SRT</button></div>
+            <div class="inspector-title">Text appearance</div>
+            <label class="tool-label">Style <select id="captionPreset"><option value="boxed">Clean box</option><option value="outline">Outline</option><option value="bold">Bold</option><option value="highlight">Yellow highlight</option><option value="meme">Classic meme / Impact</option><option value="comic">Comic panel</option><option value="reaction">Reaction sticker</option><option value="retro">Retro caption</option></select></label>
+            <label class="tool-label">Position <select id="captionPosition"><option value="bottom">Bottom</option><option value="top">Top</option></select></label>
+            <label class="tool-label">Animation <select id="captionAnimation"><option value="fade">Fade</option><option value="none">None</option><option value="pop">Pop</option><option value="bounce">Bounce</option><option value="shake">Shake</option></select></label>
+            <label class="tool-label">Text size <output id="captionSizeValue">48</output><input id="captionSize" type="range" min="20" max="100" value="48"></label>
+            <label class="tool-label">Text color <input id="captionColor" type="color" value="#ffffff"></label>
+            <div class="inspector-title">Timed captions</div>
+            <div id="captionList" class="caption-list"></div>
+          </section>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Bottom Multi-Track Timeline -->
+    <section class="timeline-section">
+      <div class="timeline-toolbar">
+        <div class="tl-left">
+          <button id="splitClipBtn" class="btn-ghost" title="Split Clip at Playhead (S)">Split</button>
+          <button id="dupClipBtn" class="btn-ghost" title="Duplicate Selected Clip (D)">Duplicate</button>
+          <button id="delClipBtn" class="btn-ghost" title="Delete Selected Clip (Del)">Delete</button>
+          <button id="rippleDelete" class="btn-ghost" title="Delete and close timeline gap">Ripple</button>
+          <button id="snapBtn" class="btn-ghost active" title="Toggle Snapping (N)">Snap</button>
+          <button id="lockBtn" class="btn-ghost" title="Lock Timeline / Movable Keyline (L)">Lock</button>
+        </div>
+
+        <div class="tl-center">
+          <button id="stepBack10Btn" class="btn-ghost mono" title="Back 10 Frames">-10f</button>
+          <button id="stepBack1Btn" class="btn-ghost mono" title="Back 1 Frame">-1f</button>
+          <button id="playPauseBtn" class="btn-accent" style="min-width:68px;" title="Play / Pause (Space)">Play</button>
+          <button id="stepFwd1Btn" class="btn-ghost mono" title="Forward 1 Frame">+1f</button>
+          <button id="stepFwd10Btn" class="btn-ghost mono" title="Forward 10 Frames">+10f</button>
+          <span id="timecodeEl" class="timecode-readout mono">00:00:00:00</span>
+          <span id="frameEl" class="frame-badge mono">F 0000</span>
+        </div>
+
+        <div class="tl-right">
+          <span id="tlModePill" class="mode-pill">Fixed Keyline · Drag timeframes</span>
+          <button id="fitTimeline" class="btn-ghost" title="Fit timeline">Fit</button>
+          <div class="zoom-wrap">
+            <span style="font-size:11px;color:var(--muted);">Zoom</span>
+            <input id="zoomSlider" type="range" min="25" max="240" value="80" />
+          </div>
+        </div>
+      </div>
+
+      <div class="timeline-body">
+        <div class="track-headers">
+          <div class="ruler-corner mono">30fps</div>
+          <div class="track-header-row mono">V1</div>
+          <div class="aux-track-header mono">A1 <span>SFX</span></div>
+          <div class="aux-track-header mono">T1 <span>Text</span></div>
+        </div>
+
+        <div id="timelineViewport" class="timeline-viewport">
+          <div id="fixedKeyline"></div>
+          <div id="timelineScroll" class="timeline-scroll">
+            <div id="timelineCanvasWrap" class="timeline-canvas-wrap">
+              <div id="movableKeyline"></div>
+              <div id="rulerRow" class="ruler-row">
+                <canvas id="rulerCanvas"></canvas>
+              </div>
+              <div id="trackV1" class="track-lane"></div>
+              <div id="trackA1" class="aux-track audio-lane"></div>
+              <div id="trackT1" class="aux-track titles-lane"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Export Modal -->
+  <div id="exportModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="exportTitle">Export Graded Video</h3>
+        <button id="exportCloseBtn" class="btn-icon" style="width:26px;height:26px;border:none;">✕</button>
+      </div>
+      <div class="modal-body">
+          <div class="field-row">
+            <label for="expMode">Encoding</label>
+            <select id="expMode"><option value="auto">Auto (precision if supported)</option><option value="precise">Precision · every frame</option><option value="realtime">Realtime · compatibility</option></select>
+          </div>
+          <div class="field-row">
+            <label for="expFormat">Format</label>
+            <select id="expFormat">
+              <option value="auto">Auto (recommended)</option>
+              <option value="webm">WebM</option>
+              <option value="mp4">MP4 (browser support)</option>
+            </select>
+          </div>
+        <div class="field-row">
+          <label for="expRes">Resolution</label>
+          <select id="expRes">
+            <option value="source">First clip resolution</option>
+            <option value="1080" selected>1080p Full HD (1920 × 1080)</option>
+            <option value="2160">4K UHD (3840 × 2160, GPU)</option>
+            <option value="720">720p (1280 × 720)</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label for="expFps">Frame Rate</label>
+          <select id="expFps">
+            <option value="24">24 fps</option>
+            <option value="30" selected>30 fps</option>
+            <option value="60">60 fps</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label for="expBitrate">Video Bitrate</label>
+          <select id="expBitrate">
+            <option value="4000000">4 Mbps (Compact)</option>
+            <option value="8000000">8 Mbps (Balanced)</option>
+            <option value="16000000" selected>16 Mbps (High Quality)</option>
+            <option value="32000000">32 Mbps (Master Quality)</option>
+          </select>
+        </div>
+        <p class="export-note" id="exportNote">Full HD export includes graded video and clip audio. Keep this tab visible; performance depends on your hardware.</p>
+        <div id="exportProgressBox" style="display:none;flex-direction:column;gap:6px;">
+          <div style="display:flex;justify-content:space-between;font-size:11px;">
+            <span id="exportStatusText" style="color:var(--muted);">Rendering...</span>
+            <span id="exportPctText" class="mono">0%</span>
+          </div>
+          <div class="progress-track"><div id="exportProgressFill" class="progress-fill"></div></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="exportCancelBtn" class="btn-ghost">Cancel</button>
+        <button id="exportStartBtn" class="btn-accent">Render video</button>
+      </div>
+    </div>
+  </div>
+
+  <input id="captionInput" type="file" accept=".srt,.vtt,text/plain" hidden />
+  <input id="projectInput" type="file" accept=".frameflow" style="display:none" />
+  <input id="fileInput" type="file" accept="video/*,image/*" multiple style="display:none;" />
+  <div id="videoPool" aria-hidden="true"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./src/editor.js"></script>
+</body>
+</html>
